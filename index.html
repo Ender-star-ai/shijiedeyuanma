@@ -12,12 +12,20 @@ html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#0d1319;col
 body{font-family:"PingFang SC","Microsoft YaHei","Noto Sans SC",sans-serif;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
 #stage{position:fixed;top:50%;left:50%;width:100vw;height:100vh;transform:translate(-50%,-50%);transform-origin:50% 50%;background:#0d1319;overflow:hidden;will-change:transform}
 #app{position:absolute;inset:0;width:100%;height:100%;border:0;display:block;background:#0d1319}
-#loading{position:absolute;inset:0;z-index:3;display:flex;align-items:center;justify-content:center;text-align:center;padding:28px;background:radial-gradient(ellipse at 50% 40%,#243642,#0b131f 88%);color:#f4e7cf;font-size:clamp(14px,2.4vh,20px);letter-spacing:.14em;line-height:1.8;transition:opacity .7s ease;pointer-events:auto}
+#loading{position:absolute;inset:0;z-index:3;display:flex;align-items:center;justify-content:center;text-align:center;padding:28px;background:radial-gradient(ellipse at 50% 40%,#243642,#0b131f 88%);color:#f4e7cf;font-size:clamp(11px,1.6vh,14px);letter-spacing:.08em;line-height:1.7;transition:opacity .7s ease;pointer-events:auto}
 #loading.done{opacity:0;pointer-events:none}
-#loading .inner{display:flex;flex-direction:column;align-items:center;gap:16px}
-#loading .dot{position:relative;width:36px;height:36px;border-radius:50%;border:1px solid #ffeac866;animation:spin 3.4s linear infinite}
-#loading .dot::after{content:"";position:absolute;inset:8px;border-radius:50%;background:#f4dfb9;opacity:.85}
-@keyframes spin{to{transform:rotate(360deg)}}
+#loading .inner{display:flex;flex-direction:column;align-items:center;gap:14px;width:min(86vw,380px)}
+#loading .load-kicker{font-size:clamp(11px,1.7vh,14px);letter-spacing:.28em;opacity:.65}
+#loading .load-title{font-family:"Songti SC","STSong","SimSun","Noto Serif SC",serif;font-size:clamp(27px,6vh,44px);font-weight:400;letter-spacing:.16em;line-height:1.3;color:#fff5df;text-shadow:0 3px 24px #00000066}
+#loading .load-track{position:relative;width:100%;height:2px;margin-top:8px;background:#ffeac82b;overflow:hidden}
+#loading .load-fill{display:block;width:0%;height:100%;background:linear-gradient(90deg,#a07a50,#f4dfb9 70%,#fff9ec);box-shadow:0 0 14px #f4dfb977;transition:width .25s linear}
+#loading.indeterminate .load-fill{width:38%!important;animation:loadSlide 1.15s ease-in-out infinite}
+#loading.scene .load-fill{width:100%!important;animation:loadPulse 1.4s ease-in-out infinite alternate}
+#loading .load-meta{display:flex;justify-content:space-between;align-items:baseline;gap:14px;width:100%;font-size:clamp(10px,1.5vh,13px);letter-spacing:.05em;opacity:.82;font-variant-numeric:tabular-nums}
+#loading .load-meta #loadMsg{text-align:left}
+#loading .load-meta #loadEta{text-align:right;opacity:.7}
+@keyframes loadSlide{0%{transform:translateX(-110%)}100%{transform:translateX(310%)}}
+@keyframes loadPulse{from{opacity:.55}to{opacity:1}}
 .overlay-btn{position:absolute;z-index:6;min-height:44px;padding:9px 18px;border:1px solid #ffeac86b;border-radius:999px;background:#09131dbd;color:#fff5df;font:500 14px/1.25 "PingFang SC","Microsoft YaHei",sans-serif;letter-spacing:.15em;white-space:nowrap;text-align:center;cursor:pointer;touch-action:manipulation;-webkit-appearance:none;appearance:none;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);box-shadow:0 5px 22px #00000033}
 .overlay-btn:active{transform:scale(.97)}
 .overlay-btn:focus-visible{outline:2px solid #ffe2ab;outline-offset:3px}
@@ -31,8 +39,15 @@ body{font-family:"PingFang SC","Microsoft YaHei","Noto Sans SC",sans-serif;-webk
 </head>
 <body>
 <div id="stage">
-  <iframe id="app" src="app.html" title="世界的源代码" allow="autoplay; fullscreen; accelerometer; gyroscope"></iframe>
-  <div id="loading" role="status" aria-live="polite"><div class="inner"><div class="dot" aria-hidden="true"></div><div>正在载入《世界的源代码》…</div></div></div>
+  <iframe id="app" name="app" title="世界的源代码" allow="autoplay; fullscreen; accelerometer; gyroscope"></iframe>
+  <div id="loading" role="status" aria-live="polite">
+    <div class="inner">
+      <div class="load-kicker">我心中的马克思主义</div>
+      <div class="load-title">世界的源代码</div>
+      <div id="loadBar" class="load-track" role="progressbar" aria-label="加载进度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i id="loadFill" class="load-fill"></i></div>
+      <div class="load-meta"><span id="loadMsg">正在加载画面与音乐…</span><span id="loadEta">首次约 10–20 秒</span></div>
+    </div>
+  </div>
   <button id="landscapeBtn" class="overlay-btn" type="button" hidden><span class="ico" aria-hidden="true">↻</span>横屏播放</button>
   <button id="flipBtn" class="overlay-btn" type="button" hidden>翻转</button>
 </div>
@@ -41,9 +56,12 @@ body{font-family:"PingFang SC","Microsoft YaHei","Noto Sans SC",sans-serif;-webk
   'use strict';
   const $ = id => document.getElementById(id);
   const stage = $('stage'), app = $('app'), loading = $('loading');
+  const loadBar = $('loadBar'), loadFill = $('loadFill'), loadMsg = $('loadMsg'), loadEta = $('loadEta');
   const landscapeBtn = $('landscapeBtn'), flipBtn = $('flipBtn');
   const coarse = matchMedia('(pointer:coarse)').matches || navigator.maxTouchPoints > 0;
-  let loaded = false;
+  let loaded = false, appReady = false, loadingDone = false;
+  let frameSrcSet = false, scenePhase = false;
+  let sceneSlowTimer = null, sceneTimeout = null;
   let landscapePreferred = false;
   let rotation = 90;
   let canInspect = true;
@@ -75,6 +93,120 @@ body{font-family:"PingFang SC","Microsoft YaHei","Noto Sans SC",sans-serif;-webk
       outro: visibleInApp(d.getElementById('outro')),
       choices: !!(d.getElementById('choices') && !d.getElementById('choices').hidden)
     };
+  }
+
+  function setProgress(value) {
+    const pct = Math.max(0, Math.min(100, value));
+    loadFill.style.width = pct + '%';
+    loadBar.setAttribute('aria-valuenow', String(Math.round(pct)));
+  }
+
+  function setIndeterminate(on) {
+    loading.classList.toggle('indeterminate', on);
+    if (on) {
+      loadBar.removeAttribute('aria-valuenow');
+      loadBar.setAttribute('aria-valuetext', '正在加载');
+    } else {
+      loadBar.removeAttribute('aria-valuetext');
+    }
+  }
+
+  function startScenePhase() {
+    if (scenePhase || loadingDone) return;
+    scenePhase = true;
+    setIndeterminate(false);
+    loading.classList.add('scene');
+    setProgress(100);
+    loadMsg.textContent = '正在布置场景与音乐…';
+    loadEta.textContent = '马上就好';
+    sceneSlowTimer = setTimeout(() => {
+      if (!loadingDone) {
+        loadMsg.textContent = '场景还在布置，快好了…';
+        loadEta.textContent = '再等几秒';
+      }
+    }, 7500);
+    sceneTimeout = setTimeout(() => {
+      if (!loadingDone) finishLoading();
+    }, 45000);
+  }
+
+  function finishLoading() {
+    if (loadingDone) return;
+    loadingDone = true;
+    clearTimeout(sceneSlowTimer);
+    clearTimeout(sceneTimeout);
+    loading.classList.remove('indeterminate', 'scene');
+    loadBar.removeAttribute('aria-valuetext');
+    setProgress(100);
+    loadMsg.textContent = '场景就绪';
+    loadEta.textContent = '';
+    setTimeout(() => loading.classList.add('done'), 120);
+  }
+
+  function checkReady() {
+    if (!loaded || appReady || loadingDone) return;
+    let d;
+    try {
+      d = app.contentDocument;
+      if (!d || !d.body) return;
+      canInspect = true;
+    } catch (e) {
+      canInspect = false;
+      finishLoading();
+      return;
+    }
+    const start = d.getElementById('start');
+    if (start && /启程/.test(start.textContent || '')) {
+      appReady = true;
+      finishLoading();
+    }
+  }
+
+  function startDirectLoad() {
+    if (frameSrcSet) return;
+    setIndeterminate(true);
+    loading.classList.remove('scene');
+    loadMsg.textContent = '正在加载画面与音乐…';
+    loadEta.textContent = '首次约 10–20 秒';
+    frameSrcSet = true;
+    app.src = 'app.html';
+  }
+
+  async function loadApp() {
+    try {
+      if (!window.fetch || !window.ReadableStream) throw new Error('streaming unavailable');
+      const res = await fetch('app.html', { cache: 'default' });
+      if (!res.ok || !res.body) throw new Error('HTTP ' + res.status);
+      const total = Number(res.headers.get('content-length') || 0);
+      if (!total) setIndeterminate(true);
+      const reader = res.body.getReader();
+      const chunks = [];
+      let received = 0;
+      const started = performance.now();
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        chunks.push(value);
+        received += value.length;
+        if (total > 0) {
+          const pct = Math.min(99, received / total * 100);
+          setProgress(pct);
+          const elapsed = (performance.now() - started) / 1000;
+          if (elapsed > 0.7 && received < total) {
+            const speed = received / elapsed;
+            const remaining = Math.max(1, Math.ceil((total - received) / speed));
+            loadEta.textContent = Math.round(pct) + '% · 约 ' + (remaining > 90 ? '一会儿' : remaining + ' 秒');
+          }
+        }
+      }
+      if (total > 0) setProgress(100);
+      startScenePhase();
+      frameSrcSet = true;
+      app.src = URL.createObjectURL(new Blob(chunks, { type: 'text/html' }));
+    } catch (err) {
+      console.warn('App fetch failed; loading directly.', err);
+      startDirectLoad();
+    }
   }
 
   function applyLayout() {
@@ -112,7 +244,6 @@ body{font-family:"PingFang SC","Microsoft YaHei","Noto Sans SC",sans-serif;-webk
     const showFlip = fake && loaded && (st.opening || st.paused || st.outro || st.choices || !canInspect);
     flipBtn.hidden = !showFlip;
     flipBtn.classList.toggle('right', !!st.paused);
-    loading.classList.toggle('done', loaded);
   }
 
   function tryFullscreenAndLock() {
@@ -153,13 +284,26 @@ body{font-family:"PingFang SC","Microsoft YaHei","Noto Sans SC",sans-serif;-webk
   });
 
   app.addEventListener('load', () => {
+    if (!frameSrcSet) return;
+    try {
+      const d = app.contentDocument;
+      if (d && d.URL === 'about:blank') return;
+    } catch (e) {}
     loaded = true;
-    loading.classList.add('done');
+    if (!loadingDone) startScenePhase();
     applyLayout();
     poll();
+    checkReady();
   });
   app.addEventListener('error', () => {
-    loading.innerHTML = '<div class="inner">载入失败，请刷新页面再试。</div>';
+    loadingDone = true;
+    clearTimeout(sceneSlowTimer);
+    clearTimeout(sceneTimeout);
+    loading.classList.remove('indeterminate', 'scene');
+    loadBar.removeAttribute('aria-valuenow');
+    loadBar.removeAttribute('aria-valuetext');
+    loadMsg.textContent = '载入失败，请刷新页面再试。';
+    loadEta.textContent = '';
   });
 
   window.addEventListener('resize', applyLayout);
@@ -178,11 +322,13 @@ body{font-family:"PingFang SC","Microsoft YaHei","Noto Sans SC",sans-serif;-webk
     if (timer) return;
     timer = setInterval(() => {
       if (!loaded) return;
+      checkReady();
       updateControls();
     }, 250);
   }
 
   applyLayout();
+  loadApp();
 })();
 </script>
 </body>
