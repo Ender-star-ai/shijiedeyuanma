@@ -2364,8 +2364,8 @@ function volume(pos){
  master.gain.setTargetAtTime(quiet||reverse?0:.88*(1-bell(pos,220.2,224)),now,.065);
  if(loaded){
  let p=bell(pos,0,3.1)*(1-bell(pos,87.2,90.75)),q=bell(pos,89.22,90.26);
- stems[0].gain.gain.setTargetAtTime(onlyScene?0:.53*p,now,.082);
- stems[1].gain.gain.setTargetAtTime(onlyScene?0:.395*q,now,.11)
+ stems[0].gain.gain.setTargetAtTime(onlyScene?0:.66*p,now,.082);
+ stems[1].gain.gain.setTargetAtTime(onlyScene?0:.49*q,now,.11)
  }
  if(windMaster)windMaster.gain.setTargetAtTime(.024+.126*bump(pos,21,26,47,56)+.22*bump(pos,78,82,105,110)+.076*bump(pos,146,152,171,176)+.074*bump(pos,202,210,218,223),now,.17);
  if(rail){rail.gain.setTargetAtTime(.274*bump(pos,66,71,75,79)+.107*bump(pos,97,101,106,109)+.072*bump(pos,150,153,155,158),now,.13);whoosh.pan.setTargetAtTime(-.7+1.4*(pos<90?bell(pos,67,77):pos<120?bell(pos,96,108):bell(pos,148,157)),now,.16)}
