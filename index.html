@@ -1,0 +1,189 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0d1319">
+<title>世界的源代码 · 我心中的马克思主义</title>
+<meta name="description" content="一件从宿舍书桌出发、追踪一块面包背后劳动与世界的三维互动作品。">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='13' fill='%230d1319'/%3E%3Cpath d='M13 41c0-10.5 8.5-19 19-19s19 8.5 19 19H13z' fill='%23f4dfb9'/%3E%3Ccircle cx='32' cy='29' r='3.2' fill='%230d1319'/%3E%3C/svg%3E">
+<style>
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#0d1319;color:#fff5df;touch-action:none;overscroll-behavior:none;-webkit-text-size-adjust:100%}
+body{font-family:"PingFang SC","Microsoft YaHei","Noto Sans SC",sans-serif;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+#stage{position:fixed;top:50%;left:50%;width:100vw;height:100vh;transform:translate(-50%,-50%);transform-origin:50% 50%;background:#0d1319;overflow:hidden;will-change:transform}
+#app{position:absolute;inset:0;width:100%;height:100%;border:0;display:block;background:#0d1319}
+#loading{position:absolute;inset:0;z-index:3;display:flex;align-items:center;justify-content:center;text-align:center;padding:28px;background:radial-gradient(ellipse at 50% 40%,#243642,#0b131f 88%);color:#f4e7cf;font-size:clamp(14px,2.4vh,20px);letter-spacing:.14em;line-height:1.8;transition:opacity .7s ease;pointer-events:auto}
+#loading.done{opacity:0;pointer-events:none}
+#loading .inner{display:flex;flex-direction:column;align-items:center;gap:16px}
+#loading .dot{position:relative;width:36px;height:36px;border-radius:50%;border:1px solid #ffeac866;animation:spin 3.4s linear infinite}
+#loading .dot::after{content:"";position:absolute;inset:8px;border-radius:50%;background:#f4dfb9;opacity:.85}
+@keyframes spin{to{transform:rotate(360deg)}}
+.overlay-btn{position:absolute;z-index:6;min-height:44px;padding:9px 18px;border:1px solid #ffeac86b;border-radius:999px;background:#09131dbd;color:#fff5df;font:500 14px/1.25 "PingFang SC","Microsoft YaHei",sans-serif;letter-spacing:.15em;white-space:nowrap;text-align:center;cursor:pointer;touch-action:manipulation;-webkit-appearance:none;appearance:none;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);box-shadow:0 5px 22px #00000033}
+.overlay-btn:active{transform:scale(.97)}
+.overlay-btn:focus-visible{outline:2px solid #ffe2ab;outline-offset:3px}
+#landscapeBtn{left:50%;top:max(18px,env(safe-area-inset-top,0px));transform:translateX(-50%)}
+#landscapeBtn .ico{display:inline-block;margin-right:7px;font-size:17px;line-height:1;vertical-align:-1px}
+#flipBtn{left:max(16px,env(safe-area-inset-left,0px));right:auto;top:max(16px,env(safe-area-inset-top,0px));padding:8px 14px;font-size:13px;letter-spacing:.12em}
+#flipBtn.right{left:auto;right:max(16px,env(safe-area-inset-right,0px))}
+#stage .overlay-btn[hidden]{display:none!important}
+@media (hover:hover) and (pointer:fine){#landscapeBtn{display:none!important}}
+</style>
+</head>
+<body>
+<div id="stage">
+  <iframe id="app" src="app.html" title="世界的源代码" allow="autoplay; fullscreen; accelerometer; gyroscope"></iframe>
+  <div id="loading" role="status" aria-live="polite"><div class="inner"><div class="dot" aria-hidden="true"></div><div>正在载入《世界的源代码》…</div></div></div>
+  <button id="landscapeBtn" class="overlay-btn" type="button" hidden><span class="ico" aria-hidden="true">↻</span>横屏播放</button>
+  <button id="flipBtn" class="overlay-btn" type="button" hidden>翻转</button>
+</div>
+<script>
+(() => {
+  'use strict';
+  const $ = id => document.getElementById(id);
+  const stage = $('stage'), app = $('app'), loading = $('loading');
+  const landscapeBtn = $('landscapeBtn'), flipBtn = $('flipBtn');
+  const coarse = matchMedia('(pointer:coarse)').matches || navigator.maxTouchPoints > 0;
+  let loaded = false;
+  let landscapePreferred = false;
+  let rotation = 90;
+  let canInspect = true;
+  let lastW = -1, lastH = -1, lastFake = null, lastRotation = null;
+
+  function visibleInApp(el) {
+    if (!el || el.hidden) return false;
+    const cs = getComputedStyle(el);
+    return cs.display !== 'none' && cs.visibility !== 'hidden' && parseFloat(cs.opacity) > 0.05;
+  }
+
+  function getAppState() {
+    const empty = {opening:false, paused:false, touring:false, outro:false, choices:false};
+    if (!loaded) return empty;
+    let d;
+    try {
+      d = app.contentDocument;
+      if (!d || !d.body) return empty;
+      canInspect = true;
+    } catch (e) {
+      canInspect = false;
+      return {opening:true, paused:false, touring:false, outro:false, choices:false, unknown:true};
+    }
+    const started = d.body.classList.contains('on');
+    return {
+      opening: !started && visibleInApp(d.getElementById('opening')),
+      paused: !!(d.getElementById('pauseBar') && !d.getElementById('pauseBar').hidden),
+      touring: !!(d.getElementById('tour') && !d.getElementById('tour').hidden),
+      outro: visibleInApp(d.getElementById('outro')),
+      choices: !!(d.getElementById('choices') && !d.getElementById('choices').hidden)
+    };
+  }
+
+  function applyLayout() {
+    const w = Math.max(1, Math.round(window.innerWidth));
+    const h = Math.max(1, Math.round(window.innerHeight));
+    const fake = landscapePreferred && h > w;
+    if (w !== lastW || h !== lastH || fake !== lastFake || rotation !== lastRotation) {
+      lastW = w; lastH = h; lastFake = fake; lastRotation = rotation;
+      if (fake) {
+        stage.style.width = h + 'px';
+        stage.style.height = w + 'px';
+        stage.style.transform = 'translate(-50%,-50%) rotate(' + rotation + 'deg)';
+      } else {
+        stage.style.width = w + 'px';
+        stage.style.height = h + 'px';
+        stage.style.transform = 'translate(-50%,-50%)';
+      }
+    }
+    try {
+      if (loaded && app.contentWindow) app.contentWindow.__viewAngle = fake ? rotation : null;
+    } catch (e) {}
+    updateControls(w, h, fake);
+  }
+
+  function updateControls(w = window.innerWidth, h = window.innerHeight, fake = landscapePreferred && h > w) {
+    const st = getAppState();
+    const restful = st.opening || st.paused || st.touring || st.outro || st.choices || !canInspect;
+    const showLandscape = coarse && !landscapePreferred && h > w && (!loaded || restful);
+    landscapeBtn.hidden = !showLandscape;
+    if (!showLandscape) {
+      landscapeBtn.setAttribute('aria-hidden', 'true');
+    } else {
+      landscapeBtn.removeAttribute('aria-hidden');
+    }
+    const showFlip = fake && loaded && (st.opening || st.paused || st.outro || st.choices || !canInspect);
+    flipBtn.hidden = !showFlip;
+    flipBtn.classList.toggle('right', !!st.paused);
+    loading.classList.toggle('done', loaded);
+  }
+
+  function tryFullscreenAndLock() {
+    let p = Promise.resolve();
+    try {
+      const el = document.documentElement;
+      if (el.requestFullscreen) p = el.requestFullscreen();
+      else if (el.webkitRequestFullscreen) { el.webkitRequestFullscreen(); }
+    } catch (e) {}
+    Promise.resolve(p).then(() => {
+      try {
+        if (screen.orientation && screen.orientation.lock) return screen.orientation.lock('landscape');
+      } catch (e) {}
+      return null;
+    }).catch(() => {});
+  }
+
+  function enterLandscape() {
+    if (landscapePreferred) return;
+    landscapePreferred = true;
+    applyLayout();
+    tryFullscreenAndLock();
+    setTimeout(applyLayout, 140);
+    setTimeout(applyLayout, 420);
+  }
+
+  landscapeBtn.addEventListener('click', e => {
+    e.preventDefault();
+    e.stopPropagation();
+    enterLandscape();
+  });
+
+  flipBtn.addEventListener('click', e => {
+    e.preventDefault();
+    e.stopPropagation();
+    rotation = rotation === 90 ? 270 : 90;
+    applyLayout();
+  });
+
+  app.addEventListener('load', () => {
+    loaded = true;
+    loading.classList.add('done');
+    applyLayout();
+    poll();
+  });
+  app.addEventListener('error', () => {
+    loading.innerHTML = '<div class="inner">载入失败，请刷新页面再试。</div>';
+  });
+
+  window.addEventListener('resize', applyLayout);
+  window.addEventListener('orientationchange', () => {
+    setTimeout(applyLayout, 180);
+    setTimeout(applyLayout, 520);
+  });
+  if (window.visualViewport) window.visualViewport.addEventListener('resize', applyLayout);
+  document.addEventListener('fullscreenchange', () => {
+    setTimeout(applyLayout, 80);
+    setTimeout(applyLayout, 380);
+  });
+
+  let timer = null;
+  function poll() {
+    if (timer) return;
+    timer = setInterval(() => {
+      if (!loaded) return;
+      updateControls();
+    }, 250);
+  }
+
+  applyLayout();
+})();
+</script>
+</body>
+</html>
