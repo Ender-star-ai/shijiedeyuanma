@@ -54,6 +54,7 @@ body{font-family:"PingFang SC","Microsoft YaHei","Noto Sans SC",sans-serif;-webk
 <script>
 (() => {
   'use strict';
+  // 直接让 iframe 加载 app.html；不要 fetch 后创建 Blob iframe（微信/QQ/百度浏览器会黑屏）。
   const $ = id => document.getElementById(id);
   const stage = $('stage'), app = $('app'), loading = $('loading');
   const loadBar = $('loadBar'), loadFill = $('loadFill'), loadMsg = $('loadMsg'), loadEta = $('loadEta');
@@ -126,7 +127,10 @@ body{font-family:"PingFang SC","Microsoft YaHei","Noto Sans SC",sans-serif;-webk
       }
     }, 7500);
     sceneTimeout = setTimeout(() => {
-      if (!loadingDone) finishLoading();
+      if (!loadingDone) {
+        loadMsg.textContent = '加载仍较慢，请稍候…';
+        loadEta.textContent = '';
+      }
     }, 45000);
   }
 
@@ -170,43 +174,6 @@ body{font-family:"PingFang SC","Microsoft YaHei","Noto Sans SC",sans-serif;-webk
     loadEta.textContent = '首次约 10–20 秒';
     frameSrcSet = true;
     app.src = 'app.html';
-  }
-
-  async function loadApp() {
-    try {
-      if (!window.fetch || !window.ReadableStream) throw new Error('streaming unavailable');
-      const res = await fetch('app.html', { cache: 'default' });
-      if (!res.ok || !res.body) throw new Error('HTTP ' + res.status);
-      const total = Number(res.headers.get('content-length') || 0);
-      if (!total) setIndeterminate(true);
-      const reader = res.body.getReader();
-      const chunks = [];
-      let received = 0;
-      const started = performance.now();
-      for (;;) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        chunks.push(value);
-        received += value.length;
-        if (total > 0) {
-          const pct = Math.min(99, received / total * 100);
-          setProgress(pct);
-          const elapsed = (performance.now() - started) / 1000;
-          if (elapsed > 0.7 && received < total) {
-            const speed = received / elapsed;
-            const remaining = Math.max(1, Math.ceil((total - received) / speed));
-            loadEta.textContent = Math.round(pct) + '% · 约 ' + (remaining > 90 ? '一会儿' : remaining + ' 秒');
-          }
-        }
-      }
-      if (total > 0) setProgress(100);
-      startScenePhase();
-      frameSrcSet = true;
-      app.src = URL.createObjectURL(new Blob(chunks, { type: 'text/html' }));
-    } catch (err) {
-      console.warn('App fetch failed; loading directly.', err);
-      startDirectLoad();
-    }
   }
 
   function applyLayout() {
@@ -328,7 +295,7 @@ body{font-family:"PingFang SC","Microsoft YaHei","Noto Sans SC",sans-serif;-webk
   }
 
   applyLayout();
-  loadApp();
+  startDirectLoad();
 })();
 </script>
 </body>
